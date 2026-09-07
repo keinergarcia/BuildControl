@@ -198,13 +198,13 @@ describe("buildFinancialSummary", () => {
     expect(s.totalExpenses).toBe(21000000);
     expect(s.laborCost).toBe(130000);
     expect(s.materialCost).toBe(12500000);
-    expect(s.totalCosts).toBe(21130000);
+    expect(s.totalCosts).toBe(22130000);
     expect(s.totalWithdrawals).toBe(1000000);
     expect(s.availableCash).toBe(103870000);
-    expect(s.profit).toBe(158870000);
-    expect(s.profitMargin).toBe(88.26);
-    expect(s.budgetUsed).toBe(24.86);
-    expect(s.remainingBudget).toBe(63870000);
+    expect(s.profit).toBe(157870000);
+    expect(s.profitMargin).toBe(87.71);
+    expect(s.budgetUsed).toBe(26.04);
+    expect(s.remainingBudget).toBe(62870000);
   });
 
   it("computes time metrics with a fixed 'today'", () => {
@@ -214,10 +214,10 @@ describe("buildFinancialSummary", () => {
     // elapsed = 104 días (2026-01-01 -> 2026-04-15)
     expect(s.daysElapsed).toBe(104);
     // totalDays = 195 (2026-01-01 -> 2026-07-15)
-    // dailyCost = round(21,130,000 / 104) = 203,173
-    expect(s.dailyCost).toBe(203173);
-    // proyectado = 180M - (21.13M/104)*195
-    expect(s.projectedProfit).toBeCloseTo(140381250, 0);
+    // dailyCost = round(22,130,000 / 104) = 212,788
+    expect(s.dailyCost).toBe(212788);
+    // proyectado = 180M - (22.13M/104)*195
+    expect(s.projectedProfit).toBeCloseTo(138506250, 0);
   });
 
   it("accounts for an early finish (actual_end before planned): positive variance", () => {
@@ -250,13 +250,15 @@ describe("buildFinancialSummary", () => {
     expect(notStarted.projectedProfit).toBe(CONTRACT.total_value); // sin gastos
   });
 
-  it("keeps personal withdrawals OUT of construction cost (profit unaffected)", () => {
+  it("includes personal withdrawals in total costs (profit reduced likewise)", () => {
     const withWd = buildFinancialSummary(CONTRACT, EXPENSES, LABOR, INCOME, WITHDRAWALS, BUDGETS, "2026-01-01", "2026-07-15", null);
     const withoutWd = buildFinancialSummary(CONTRACT, EXPENSES, LABOR, INCOME, [], BUDGETS, "2026-01-01", "2026-07-15", null);
 
-    // Profit es idéntico: los retiros NO son costo de construcción
-    expect(withWd.profit).toBe(withoutWd.profit);
-    // ...pero el flujo de caja disponible sí se reduce
+    // Los retiros SON parte de los costos totales
+    expect(withWd.totalCosts).toBe(withoutWd.totalCosts + 1000000);
+    // ...por lo tanto reducen la utilidad
+    expect(withWd.profit).toBe(withoutWd.profit - 1000000);
+    // ...y el flujo de caja disponible también se reduce
     expect(withWd.availableCash).toBe(withoutWd.availableCash - 1000000);
   });
 });

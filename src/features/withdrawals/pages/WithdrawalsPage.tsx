@@ -131,8 +131,8 @@ export default function WithdrawalsPage() {
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">Recuerda</p>
               <p className="text-sm">
-                Los retiros personales se separan de los costos directos de construcción: reducen el
-                dinero disponible de la obra, pero no se clasifican como gasto.
+                Los retiros personales se suman a los costos totales de la obra: junto con los
+                gastos y la mano de obra reducen el dinero disponible y la utilidad.
               </p>
             </div>
           </CardContent>

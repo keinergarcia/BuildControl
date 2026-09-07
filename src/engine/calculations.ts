@@ -32,8 +32,16 @@ export function calculateLaborCost(workerPayments: WorkerPayment[]): number {
   return workerPayments.reduce((sum, p) => sum + Number(p.amount), 0);
 }
 
-export function calculateTotalCosts(expenses: Expense[], workerPayments: WorkerPayment[]): number {
-  return calculateTotalExpenses(expenses) + calculateLaborCost(workerPayments);
+export function calculateTotalCosts(
+  expenses: Expense[],
+  workerPayments: WorkerPayment[],
+  withdrawals: PersonalWithdrawal[]
+): number {
+  return (
+    calculateTotalExpenses(expenses) +
+    calculateLaborCost(workerPayments) +
+    calculatePersonalWithdrawals(withdrawals)
+  );
 }
 
 export function calculateMaterialCost(expenses: Expense[]): number {
@@ -48,10 +56,9 @@ export function calculatePersonalWithdrawals(withdrawals: PersonalWithdrawal[]):
 
 export function calculateAvailableCash(
   received: number,
-  totalCosts: number,
-  withdrawals: number
+  totalCosts: number
 ): number {
-  return received - totalCosts - withdrawals;
+  return received - totalCosts;
 }
 
 export function calculateProfit(contractValue: number, totalCosts: number): number {
@@ -189,9 +196,9 @@ export function buildFinancialSummary(
   const totalExpenses = calculateTotalExpenses(expenses);
   const laborCost = calculateLaborCost(workerPayments);
   const materialCost = calculateMaterialCost(expenses);
-  const totalCosts = calculateTotalCosts(expenses, workerPayments);
   const totalWithdrawals = calculatePersonalWithdrawals(withdrawals);
-  const availableCash = calculateAvailableCash(receivedAmount, totalCosts, totalWithdrawals);
+  const totalCosts = calculateTotalCosts(expenses, workerPayments, withdrawals);
+  const availableCash = calculateAvailableCash(receivedAmount, totalCosts);
 
   const totalBudget = budgets.reduce((sum, b) => sum + Number(b.budgeted_amount), 0);
   const budgetUsed = totalBudget === 0 ? 0 : Math.round((totalCosts / totalBudget) * 10000) / 100;
@@ -366,7 +373,7 @@ export function buildAlerts(
       severity: "warning",
       code: "negative_cash",
       title: "Caja disponible negativa",
-      message: `Tras costos y retiros la caja está en −${money(Math.abs(s.availableCash))}.`,
+      message: `Tras cubrir los costos la caja está en −${money(Math.abs(s.availableCash))}.`,
     });
   }
 

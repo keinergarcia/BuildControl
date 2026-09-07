@@ -165,10 +165,11 @@ describe("Labor Cost", () => {
 });
 
 describe("Total Costs", () => {
-  it("combines expenses and labor", () => {
+  it("combines expenses, labor and withdrawals", () => {
     const expenses = [makeExpense({ amount: 5000000 })];
     const labor = [makeWorkerPayment({ amount: 800000 })];
-    expect(calculateTotalCosts(expenses, labor)).toBe(5800000);
+    const withdrawals = [makeWithdrawal({ amount: 1000000 })];
+    expect(calculateTotalCosts(expenses, labor, withdrawals)).toBe(6800000);
   });
 });
 
@@ -184,11 +185,11 @@ describe("Personal Withdrawals", () => {
 
 describe("Available Cash", () => {
   it("calculates cash flow correctly", () => {
-    expect(calculateAvailableCash(100000, 80000, 10000)).toBe(10000);
+    expect(calculateAvailableCash(100000, 90000)).toBe(10000);
   });
 
   it("can be negative", () => {
-    expect(calculateAvailableCash(50000, 80000, 10000)).toBe(-40000);
+    expect(calculateAvailableCash(50000, 90000)).toBe(-40000);
   });
 });
 

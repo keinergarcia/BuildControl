@@ -231,7 +231,7 @@ function answerBudget(ctx: AssistantContext): AssistantAnswer {
 function answerCash(ctx: AssistantContext): AssistantAnswer {
   const t = ctx.totals;
   const lines = [
-    `Te quedan ${formatCOP(t.availableCash)} en caja (recibido ${formatCOP(t.totalReceived)} − costos ${formatCOP(t.totalCosts)} ${t.totalWithdrawals > 0 ? `− retiros ${formatCOP(t.totalWithdrawals)}` : ""}).`,
+    `Te quedan ${formatCOP(t.availableCash)} en caja (recibido ${formatCOP(t.totalReceived)} − costos ${formatCOP(t.totalCosts)}).`,
   ];
   if (t.totalPending > 0) {
     lines.push(`Falta por cobrar: ${formatCOP(t.totalPending)} a tus clientes.`);

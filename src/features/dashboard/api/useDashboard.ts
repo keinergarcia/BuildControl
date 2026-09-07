@@ -137,7 +137,7 @@ export function useDashboard(
       totalExpenses,
       totalLabor,
       totalWithdrawals,
-      availableCash: totalReceived - totalCosts - totalWithdrawals,
+      availableCash: totalReceived - totalCosts,
       totalProfit,
       expectedProfit,
       projectedProfit,
