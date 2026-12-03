@@ -1,5 +1,5 @@
 -- =============================================
--- 005 — Supabase Storage para portadas de proyectos
+-- MIGRATION 007 — Supabase Storage para portadas de proyectos
 -- Bucket privado "covers" + RLS por propietario
 -- Ruta de objetos: {auth.uid()}/{archivo}
 -- =============================================

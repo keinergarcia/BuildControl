@@ -66,7 +66,20 @@ Las migraciones se aplican sobre el proyecto de **Supabase**. Cada cambio de esq
 **Migraciones:**
 
 - `001_initial_schema.sql` — 17 tablas + RLS + triggers de `updated_at`.
-- `002_rls_audit_views.sql` — catálogo global de solo lectura, trigger de auditoría financiera y vistas de solo-lectura para agregados.
+- `002_auto_user_id.sql` — asigna `user_id = auth.uid()` en cada INSERT.
+- `003_rls_audit_views.sql` — catálogo global de solo lectura, trigger de auditoría financiera y vistas de solo-lectura para agregados.
+- `004_integrity_rls_cross.sql` — CHECKs de integridad y RLS de referencia cruzada.
+- `005_documents_storage.sql` — bucket privado `documents` + políticas.
+- `006_rls_gap_fix_audit_hardening.sql` — cierra brechas RLS y endurece la auditoría.
+- `007_covers_storage.sql` — bucket privado `covers` + políticas.
+- `008_financial_hardening.sql` — CHECK `total_value > 0` e índice del feed.
+- `009_budget_categories_rls_hardening.sql` — RLS del catálogo global + índices.
+
+**Reglas para nuevas migraciones:**
+
+- Versión numérica **única** y consecutiva (`010_...`, `011_...`). Dos archivos con la misma versión hacen que una se salte o falle el deploy.
+- SQL **idempotente**: `IF NOT EXISTS`, `DROP ... IF EXISTS` antes de crear políticas/triggers y guardas en `DO $$` para constraints. Un preview branch puede aplicar las migraciones sobre una base que ya tiene el esquema.
+- No editar migraciones ya aplicadas en producción: agregar una nueva.
 
 ---
 

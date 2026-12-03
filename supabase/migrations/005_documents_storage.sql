@@ -1,5 +1,5 @@
 -- =============================================
--- 004 — Supabase Storage para documentos
+-- MIGRATION 005 — Supabase Storage para documentos
 -- Bucket privado "documents" + RLS por propietario
 -- Ruta de objetos: {auth.uid()}/{archivo}
 -- =============================================

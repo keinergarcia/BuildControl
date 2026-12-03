@@ -1,5 +1,5 @@
 -- =============================================
--- MIGRATION 002 — Seguridad, Auditoría y Catálogos
+-- MIGRATION 003 — Seguridad, Auditoría y Catálogos
 -- =============================================
 -- Objetivos:
 --  1. Habilitar lectura del catálogo global budget_categories (sin escritura).
@@ -17,6 +17,7 @@
 -- SELECT global para cuando RLS esté activo.
 -- Es un catálogo compartido por todos los usuarios (materiales, mano de obra...),
 -- las líneas de presupuesto (project_budgets.category_id) hacen referencia a él.
+DROP POLICY IF EXISTS "Catalog is readable by all users" ON public.budget_categories;
 CREATE POLICY "Catalog is readable by all users"
   ON public.budget_categories
   FOR SELECT
@@ -58,26 +59,32 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS audit_contracts ON public.contracts;
 CREATE TRIGGER audit_contracts
   AFTER INSERT OR UPDATE OR DELETE ON public.contracts
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
+DROP TRIGGER IF EXISTS audit_project_budgets ON public.project_budgets;
 CREATE TRIGGER audit_project_budgets
   AFTER INSERT OR UPDATE OR DELETE ON public.project_budgets
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
+DROP TRIGGER IF EXISTS audit_expenses ON public.expenses;
 CREATE TRIGGER audit_expenses
   AFTER INSERT OR UPDATE OR DELETE ON public.expenses
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
+DROP TRIGGER IF EXISTS audit_income_payments ON public.income_payments;
 CREATE TRIGGER audit_income_payments
   AFTER INSERT OR UPDATE OR DELETE ON public.income_payments
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
+DROP TRIGGER IF EXISTS audit_worker_payments ON public.worker_payments;
 CREATE TRIGGER audit_worker_payments
   AFTER INSERT OR UPDATE OR DELETE ON public.worker_payments
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
+DROP TRIGGER IF EXISTS audit_personal_withdrawals ON public.personal_withdrawals;
 CREATE TRIGGER audit_personal_withdrawals
   AFTER INSERT OR UPDATE OR DELETE ON public.personal_withdrawals
   FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
@@ -93,7 +100,7 @@ CREATE TRIGGER audit_personal_withdrawals
 -- (src/engine/calculations.ts). Estas vistas solo agregan datos crudos para
 -- consultas rápidas; NO duplican el motor de rentabilidad.
 
-CREATE VIEW public.v_project_financial_aggregates AS
+CREATE OR REPLACE VIEW public.v_project_financial_aggregates AS
 SELECT
   p.id AS project_id,
   COALESCE(cont.total_value, 0) AS contract_value,
@@ -135,7 +142,7 @@ GRANT SELECT ON public.v_project_financial_aggregates TO authenticated, anon;
 
 -- Vista: estado de gasto real por categoría de presupuesto por proyecto.
 -- (Útil para el dashboard de presupuesto sin duplicar lógica.)
-CREATE VIEW public.v_project_budget_status AS
+CREATE OR REPLACE VIEW public.v_project_budget_status AS
 SELECT
   pb.project_id,
   pb.category_id,

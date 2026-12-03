@@ -1,5 +1,5 @@
 -- =============================================
--- MIGRATION 003 — Integridad, RLS cruzada y auto-perfil
+-- MIGRATION 004 — Integridad, RLS cruzada y auto-perfil
 -- =============================================
 -- Objetivo: blindar la base de datos para producción.
 --  1. CHECKs de integridad monetaria (montos >= 0) y de coherencia de fechas.
@@ -16,35 +16,117 @@
 -- =============================================
 
 -- Montos en pesos colombianos (COP): nunca negativos.
-ALTER TABLE public.project_budgets
-  ADD CONSTRAINT project_budgets_budgeted_amount_nonneg
-  CHECK (budgeted_amount >= 0);
+-- Cada CHECK se agrega solo si no existe, para poder reaplicar la migración.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'project_budgets_budgeted_amount_nonneg'
+      AND conrelid = 'public.project_budgets'::regclass
+  ) THEN
+    ALTER TABLE public.project_budgets
+      ADD CONSTRAINT project_budgets_budgeted_amount_nonneg
+      CHECK (budgeted_amount >= 0);
+  END IF;
+END $$;
 
-ALTER TABLE public.contracts
-  ADD CONSTRAINT contracts_total_value_nonneg CHECK (total_value >= 0),
-  ADD CONSTRAINT contracts_daily_rate_nonneg CHECK (daily_rate IS NULL OR daily_rate >= 0);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'contracts_total_value_nonneg'
+      AND conrelid = 'public.contracts'::regclass
+  ) THEN
+    ALTER TABLE public.contracts
+      ADD CONSTRAINT contracts_total_value_nonneg CHECK (total_value >= 0);
+  END IF;
 
-ALTER TABLE public.workers
-  ADD CONSTRAINT workers_daily_rate_nonneg CHECK (daily_rate IS NULL OR daily_rate >= 0);
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'contracts_daily_rate_nonneg'
+      AND conrelid = 'public.contracts'::regclass
+  ) THEN
+    ALTER TABLE public.contracts
+      ADD CONSTRAINT contracts_daily_rate_nonneg
+      CHECK (daily_rate IS NULL OR daily_rate >= 0);
+  END IF;
+END $$;
 
-ALTER TABLE public.worker_assignments
-  ADD CONSTRAINT worker_assignments_daily_rate_override_nonneg
-  CHECK (daily_rate_override IS NULL OR daily_rate_override >= 0);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'workers_daily_rate_nonneg'
+      AND conrelid = 'public.workers'::regclass
+  ) THEN
+    ALTER TABLE public.workers
+      ADD CONSTRAINT workers_daily_rate_nonneg
+      CHECK (daily_rate IS NULL OR daily_rate >= 0);
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'worker_assignments_daily_rate_override_nonneg'
+      AND conrelid = 'public.worker_assignments'::regclass
+  ) THEN
+    ALTER TABLE public.worker_assignments
+      ADD CONSTRAINT worker_assignments_daily_rate_override_nonneg
+      CHECK (daily_rate_override IS NULL OR daily_rate_override >= 0);
+  END IF;
+END $$;
 
 -- Coherencia temporal.
-ALTER TABLE public.projects
-  ADD CONSTRAINT projects_planned_end_gte_start
-  CHECK (planned_end_date IS NULL OR start_date IS NULL OR planned_end_date >= start_date),
-  ADD CONSTRAINT projects_actual_end_gte_start
-  CHECK (actual_end_date IS NULL OR start_date IS NULL OR actual_end_date >= start_date);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'projects_planned_end_gte_start'
+      AND conrelid = 'public.projects'::regclass
+  ) THEN
+    ALTER TABLE public.projects
+      ADD CONSTRAINT projects_planned_end_gte_start
+      CHECK (planned_end_date IS NULL OR start_date IS NULL OR planned_end_date >= start_date);
+  END IF;
 
-ALTER TABLE public.contracts
-  ADD CONSTRAINT contracts_planned_end_gte_start
-  CHECK (planned_end_date IS NULL OR start_date IS NULL OR planned_end_date >= start_date);
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'projects_actual_end_gte_start'
+      AND conrelid = 'public.projects'::regclass
+  ) THEN
+    ALTER TABLE public.projects
+      ADD CONSTRAINT projects_actual_end_gte_start
+      CHECK (actual_end_date IS NULL OR start_date IS NULL OR actual_end_date >= start_date);
+  END IF;
+END $$;
 
-ALTER TABLE public.worker_assignments
-  ADD CONSTRAINT worker_assignments_end_gte_start
-  CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'contracts_planned_end_gte_start'
+      AND conrelid = 'public.contracts'::regclass
+  ) THEN
+    ALTER TABLE public.contracts
+      ADD CONSTRAINT contracts_planned_end_gte_start
+      CHECK (planned_end_date IS NULL OR start_date IS NULL OR planned_end_date >= start_date);
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'worker_assignments_end_gte_start'
+      AND conrelid = 'public.worker_assignments'::regclass
+  ) THEN
+    ALTER TABLE public.worker_assignments
+      ADD CONSTRAINT worker_assignments_end_gte_start
+      CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date);
+  END IF;
+END $$;
 
 -- =============================================
 -- 2) Trigger: crear profile al crear usuario

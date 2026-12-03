@@ -1,5 +1,5 @@
 -- =============================================
--- MIGRATION 006 — Endurecimiento financiero post-auditoría QA
+-- MIGRATION 008 — Endurecimiento financiero post-auditoría QA
 -- =============================================
 -- Objetivo: corregir hallazgos de la auditoría QA (03 Sep 2026).
 --  1. BUG-002: contratos deben tener valor estrictamente > 0 (la regla anterior
@@ -12,7 +12,7 @@
 -- contratos con valor 0, fallará (a propósito) para forzar su limpieza antes
 -- de aplicarla en producción. La defensa del feed de actividad (BUG-009) —filtro
 -- user_id en el cliente + índice audit_logs(user_id, created_at DESC)— vive en
--- la migración 007 (006 puede no haberse aplicado aún en algún entorno).
+-- la migración 009 (008 puede no haberse aplicado aún en algún entorno).
 
 -- =============================================
 -- 1) BUG-002: contratos con valor > 0

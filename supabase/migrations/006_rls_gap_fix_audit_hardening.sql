@@ -1,5 +1,5 @@
 -- =============================================
--- MIGRATION 004 — Cierre de brechas RLS y endurecimiento de auditoría
+-- MIGRATION 006 — Cierre de brechas RLS y endurecimiento de auditoría
 -- =============================================
 -- Objetivos (aditivo y seguro; no elimina tablas, no desactiva RLS):
 --  1. Cerrar la brecha de RLS cruzada en expenses.supplier_id: un usuario no

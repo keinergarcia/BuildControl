@@ -1,9 +1,17 @@
+-- =============================================
+-- MIGRATION 001 — Esquema inicial
+-- =============================================
+-- Idempotente: puede aplicarse sobre una base que ya tiene el esquema
+-- (por ejemplo, un preview branch creado a partir de producción o un
+-- proyecto cuyo esquema se creó a mano antes de versionar migraciones).
+-- Cada objeto usa IF NOT EXISTS o se elimina antes de recrearse.
+
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- =============================================
 -- PROFILES
 -- =============================================
-CREATE TABLE profiles (
+CREATE TABLE IF NOT EXISTS profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
   email TEXT NOT NULL,
@@ -17,14 +25,17 @@ CREATE TABLE profiles (
 
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
 CREATE POLICY "Users can view own profile"
   ON profiles FOR SELECT
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile"
   ON profiles FOR UPDATE
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
 CREATE POLICY "Users can insert own profile"
   ON profiles FOR INSERT
   WITH CHECK (auth.uid() = id);
@@ -32,7 +43,7 @@ CREATE POLICY "Users can insert own profile"
 -- =============================================
 -- CLIENTS
 -- =============================================
-CREATE TABLE clients (
+CREATE TABLE IF NOT EXISTS clients (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -49,17 +60,18 @@ CREATE TABLE clients (
 
 ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own clients" ON clients;
 CREATE POLICY "Users can CRUD own clients"
   ON clients FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_clients_user_id ON clients(user_id);
+CREATE INDEX IF NOT EXISTS idx_clients_user_id ON clients(user_id);
 
 -- =============================================
 -- PROJECTS
 -- =============================================
-CREATE TABLE projects (
+CREATE TABLE IF NOT EXISTS projects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
@@ -81,19 +93,20 @@ CREATE TABLE projects (
 
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own projects" ON projects;
 CREATE POLICY "Users can CRUD own projects"
   ON projects FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_projects_user_id ON projects(user_id);
-CREATE INDEX idx_projects_status ON projects(status);
-CREATE INDEX idx_projects_client_id ON projects(client_id);
+CREATE INDEX IF NOT EXISTS idx_projects_user_id ON projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
+CREATE INDEX IF NOT EXISTS idx_projects_client_id ON projects(client_id);
 
 -- =============================================
 -- CONTRACTS
 -- =============================================
-CREATE TABLE contracts (
+CREATE TABLE IF NOT EXISTS contracts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -113,17 +126,18 @@ CREATE TABLE contracts (
 
 ALTER TABLE contracts ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own contracts" ON contracts;
 CREATE POLICY "Users can CRUD own contracts"
   ON contracts FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_contracts_project_id ON contracts(project_id);
+CREATE INDEX IF NOT EXISTS idx_contracts_project_id ON contracts(project_id);
 
 -- =============================================
 -- BUDGET CATEGORIES
 -- =============================================
-CREATE TABLE budget_categories (
+CREATE TABLE IF NOT EXISTS budget_categories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   icon TEXT,
@@ -131,7 +145,10 @@ CREATE TABLE budget_categories (
   sort_order INTEGER DEFAULT 0
 );
 
-INSERT INTO budget_categories (name, icon, color, sort_order) VALUES
+-- Semilla del catálogo global: solo inserta las categorías que falten.
+INSERT INTO budget_categories (name, icon, color, sort_order)
+SELECT v.name, v.icon, v.color, v.sort_order
+FROM (VALUES
   ('Materiales', 'Package', '#3b82f6', 1),
   ('Mano de Obra', 'Users', '#10b981', 2),
   ('Transporte', 'Truck', '#f59e0b', 3),
@@ -139,12 +156,16 @@ INSERT INTO budget_categories (name, icon, color, sort_order) VALUES
   ('Herramientas', 'Wrench', '#ef4444', 5),
   ('Permisos', 'FileCheck', '#06b6d4', 6),
   ('Subcontratos', 'UsersRound', '#ec4899', 7),
-  ('Otros', 'MoreHorizontal', '#6b7280', 8);
+  ('Otros', 'MoreHorizontal', '#6b7280', 8)
+) AS v(name, icon, color, sort_order)
+WHERE NOT EXISTS (
+  SELECT 1 FROM budget_categories bc WHERE bc.name = v.name
+);
 
 -- =============================================
 -- PROJECT BUDGETS
 -- =============================================
-CREATE TABLE project_budgets (
+CREATE TABLE IF NOT EXISTS project_budgets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   category_id UUID NOT NULL REFERENCES budget_categories(id),
@@ -157,17 +178,18 @@ CREATE TABLE project_budgets (
 
 ALTER TABLE project_budgets ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own project budgets" ON project_budgets;
 CREATE POLICY "Users can CRUD own project budgets"
   ON project_budgets FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_project_budgets_project_id ON project_budgets(project_id);
+CREATE INDEX IF NOT EXISTS idx_project_budgets_project_id ON project_budgets(project_id);
 
 -- =============================================
 -- EXPENSE CATEGORIES
 -- =============================================
-CREATE TABLE expense_categories (
+CREATE TABLE IF NOT EXISTS expense_categories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -178,6 +200,7 @@ CREATE TABLE expense_categories (
 
 ALTER TABLE expense_categories ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own expense categories" ON expense_categories;
 CREATE POLICY "Users can CRUD own expense categories"
   ON expense_categories FOR ALL
   USING (auth.uid() = user_id)
@@ -186,7 +209,7 @@ CREATE POLICY "Users can CRUD own expense categories"
 -- =============================================
 -- SUPPLIERS
 -- =============================================
-CREATE TABLE suppliers (
+CREATE TABLE IF NOT EXISTS suppliers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -200,17 +223,18 @@ CREATE TABLE suppliers (
 
 ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own suppliers" ON suppliers;
 CREATE POLICY "Users can CRUD own suppliers"
   ON suppliers FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_suppliers_user_id ON suppliers(user_id);
+CREATE INDEX IF NOT EXISTS idx_suppliers_user_id ON suppliers(user_id);
 
 -- =============================================
 -- EXPENSES
 -- =============================================
-CREATE TABLE expenses (
+CREATE TABLE IF NOT EXISTS expenses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -233,19 +257,20 @@ CREATE TABLE expenses (
 
 ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own expenses" ON expenses;
 CREATE POLICY "Users can CRUD own expenses"
   ON expenses FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_expenses_project_id ON expenses(project_id);
-CREATE INDEX idx_expenses_date ON expenses(expense_date);
-CREATE INDEX idx_expenses_category ON expenses(category_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_project_id ON expenses(project_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date);
+CREATE INDEX IF NOT EXISTS idx_expenses_category ON expenses(category_id);
 
 -- =============================================
 -- WORKERS
 -- =============================================
-CREATE TABLE workers (
+CREATE TABLE IF NOT EXISTS workers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -265,17 +290,18 @@ CREATE TABLE workers (
 
 ALTER TABLE workers ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own workers" ON workers;
 CREATE POLICY "Users can CRUD own workers"
   ON workers FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_workers_user_id ON workers(user_id);
+CREATE INDEX IF NOT EXISTS idx_workers_user_id ON workers(user_id);
 
 -- =============================================
 -- WORKER ASSIGNMENTS
 -- =============================================
-CREATE TABLE worker_assignments (
+CREATE TABLE IF NOT EXISTS worker_assignments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   worker_id UUID NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -289,18 +315,19 @@ CREATE TABLE worker_assignments (
 
 ALTER TABLE worker_assignments ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own worker assignments" ON worker_assignments;
 CREATE POLICY "Users can CRUD own worker assignments"
   ON worker_assignments FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_worker_assignments_project ON worker_assignments(project_id);
-CREATE INDEX idx_worker_assignments_worker ON worker_assignments(worker_id);
+CREATE INDEX IF NOT EXISTS idx_worker_assignments_project ON worker_assignments(project_id);
+CREATE INDEX IF NOT EXISTS idx_worker_assignments_worker ON worker_assignments(worker_id);
 
 -- =============================================
 -- WORKER PAYMENTS
 -- =============================================
-CREATE TABLE worker_payments (
+CREATE TABLE IF NOT EXISTS worker_payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   worker_id UUID NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -319,19 +346,20 @@ CREATE TABLE worker_payments (
 
 ALTER TABLE worker_payments ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own worker payments" ON worker_payments;
 CREATE POLICY "Users can CRUD own worker payments"
   ON worker_payments FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_worker_payments_project ON worker_payments(project_id);
-CREATE INDEX idx_worker_payments_worker ON worker_payments(worker_id);
-CREATE INDEX idx_worker_payments_date ON worker_payments(payment_date);
+CREATE INDEX IF NOT EXISTS idx_worker_payments_project ON worker_payments(project_id);
+CREATE INDEX IF NOT EXISTS idx_worker_payments_worker ON worker_payments(worker_id);
+CREATE INDEX IF NOT EXISTS idx_worker_payments_date ON worker_payments(payment_date);
 
 -- =============================================
 -- INCOME PAYMENTS
 -- =============================================
-CREATE TABLE income_payments (
+CREATE TABLE IF NOT EXISTS income_payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   client_id UUID REFERENCES clients(id),
@@ -351,18 +379,19 @@ CREATE TABLE income_payments (
 
 ALTER TABLE income_payments ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own income payments" ON income_payments;
 CREATE POLICY "Users can CRUD own income payments"
   ON income_payments FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_income_payments_project ON income_payments(project_id);
-CREATE INDEX idx_income_payments_date ON income_payments(payment_date);
+CREATE INDEX IF NOT EXISTS idx_income_payments_project ON income_payments(project_id);
+CREATE INDEX IF NOT EXISTS idx_income_payments_date ON income_payments(payment_date);
 
 -- =============================================
 -- PERSONAL WITHDRAWALS
 -- =============================================
-CREATE TABLE personal_withdrawals (
+CREATE TABLE IF NOT EXISTS personal_withdrawals (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -376,17 +405,18 @@ CREATE TABLE personal_withdrawals (
 
 ALTER TABLE personal_withdrawals ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own withdrawals" ON personal_withdrawals;
 CREATE POLICY "Users can CRUD own withdrawals"
   ON personal_withdrawals FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_withdrawals_project ON personal_withdrawals(project_id);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_project ON personal_withdrawals(project_id);
 
 -- =============================================
 -- DOCUMENTS
 -- =============================================
-CREATE TABLE documents (
+CREATE TABLE IF NOT EXISTS documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID REFERENCES projects(id) ON DELETE SET NULL,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -401,17 +431,18 @@ CREATE TABLE documents (
 
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own documents" ON documents;
 CREATE POLICY "Users can CRUD own documents"
   ON documents FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_documents_project ON documents(project_id);
+CREATE INDEX IF NOT EXISTS idx_documents_project ON documents(project_id);
 
 -- =============================================
 -- PROJECT DAILY RECORDS
 -- =============================================
-CREATE TABLE project_daily_records (
+CREATE TABLE IF NOT EXISTS project_daily_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -426,6 +457,7 @@ CREATE TABLE project_daily_records (
 
 ALTER TABLE project_daily_records ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can CRUD own daily records" ON project_daily_records;
 CREATE POLICY "Users can CRUD own daily records"
   ON project_daily_records FOR ALL
   USING (auth.uid() = user_id)
@@ -434,7 +466,7 @@ CREATE POLICY "Users can CRUD own daily records"
 -- =============================================
 -- AUDIT LOGS
 -- =============================================
-CREATE TABLE audit_logs (
+CREATE TABLE IF NOT EXISTS audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   action TEXT NOT NULL,
@@ -448,17 +480,19 @@ CREATE TABLE audit_logs (
 
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own audit logs" ON audit_logs;
 CREATE POLICY "Users can view own audit logs"
   ON audit_logs FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "System can insert audit logs" ON audit_logs;
 CREATE POLICY "System can insert audit logs"
   ON audit_logs FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
-CREATE INDEX idx_audit_logs_user ON audit_logs(user_id);
-CREATE INDEX idx_audit_logs_entity ON audit_logs(entity, entity_id);
-CREATE INDEX idx_audit_logs_created ON audit_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity, entity_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);
 
 -- =============================================
 -- TRIGGER: Auto-update updated_at
@@ -471,19 +505,34 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
+DROP TRIGGER IF EXISTS update_profiles_updated_at ON profiles;
 CREATE TRIGGER update_profiles_updated_at BEFORE UPDATE ON profiles
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_clients_updated_at ON clients;
 CREATE TRIGGER update_clients_updated_at BEFORE UPDATE ON clients
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_projects_updated_at ON projects;
 CREATE TRIGGER update_projects_updated_at BEFORE UPDATE ON projects
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_contracts_updated_at ON contracts;
 CREATE TRIGGER update_contracts_updated_at BEFORE UPDATE ON contracts
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_project_budgets_updated_at ON project_budgets;
 CREATE TRIGGER update_project_budgets_updated_at BEFORE UPDATE ON project_budgets
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_suppliers_updated_at ON suppliers;
 CREATE TRIGGER update_suppliers_updated_at BEFORE UPDATE ON suppliers
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_expenses_updated_at ON expenses;
 CREATE TRIGGER update_expenses_updated_at BEFORE UPDATE ON expenses
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_workers_updated_at ON workers;
 CREATE TRIGGER update_workers_updated_at BEFORE UPDATE ON workers
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

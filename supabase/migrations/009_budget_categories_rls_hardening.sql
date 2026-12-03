@@ -1,16 +1,16 @@
 -- =============================================
--- MIGRATION 007 — RLS budget_categories + endurecimiento idempotente
+-- MIGRATION 009 — RLS budget_categories + endurecimiento idempotente
 -- =============================================
--- Objetivos (aditivo y seguro; aplica también sobre entornos que ya corrieron 006):
+-- Objetivos (aditivo y seguro; aplica también sobre entornos que ya corrieron 008):
 --  1. RLS-1: habilitar ROW LEVEL SECURITY en budget_categories y garantizar
---     lectura global (catálogo compartido). Con el REVOKE de escritura de 002,
+--     lectura global (catálogo compartido). Con el REVOKE de escritura de 003,
 --     las mutaciones quedan denegadas por defecto (DefaultDeny) con o sin rol.
---  2. REG-03: CHECK contracts_total_value_positive idempotente (por si 006 se
+--  2. REG-03: CHECK contracts_total_value_positive idempotente (por si 008 se
 --     aplicó a un entorno antes de ser idempotente). Pre-condición: no pueden
 --     existir contratos con total_value <= 0.
 --  3. REG-02: índice compuesto para audit_logs (user_id, created_at DESC) que
 --     respalda el feed de actividad filtrado por usuario (BUG-009).
--- Pre-condición de despliegue (007): antes de aplicar, ejecutar
+-- Pre-condición de despliegue (009): antes de aplicar, ejecutar
 --   SELECT id, total_value FROM public.contracts WHERE total_value <= 0;
 -- Si devuelve filas, corregir ese contrato o detener el despliegue: el CHECK
 -- fallará a propósito. NO silenciarlo con NOT VALID.
@@ -20,23 +20,24 @@
 -- =============================================
 ALTER TABLE public.budget_categories ENABLE ROW LEVEL SECURITY;
 
--- La política SELECT global ya existe (002: "Catalog is readable by all users").
+-- La política SELECT global ya existe (003: "Catalog is readable by all users").
 -- Se añade una explícita para anon/authenticated para que la concesión de
 -- lectura sea auditable sin depender de PUBLIC. Múltiples políticas SELECT se
 -- combinan con OR, así que no hay cambio de comportamiento.
+DROP POLICY IF EXISTS budget_categories_select ON public.budget_categories;
 CREATE POLICY budget_categories_select ON public.budget_categories
   FOR SELECT TO anon, authenticated
   USING (true);
 
--- Las mutaciones ya estaban revocadas (002: REVOKE INSERT, UPDATE, DELETE).
+-- Las mutaciones ya estaban revocadas (003: REVOKE INSERT, UPDATE, DELETE).
 -- Con RLS habilitado y sin política de escritura, Postgres aplica DefaultDeny:
 -- INSERT/UPDATE/DELETE -> permission denied para anon y authenticated.
 
 -- =============================================
 -- 2) REG-03: CHECK de contratos idempotente
 -- =============================================
--- Se replica lo que 006 hace (DROP del older >= 0 + ADD del > 0) de forma
--- idempotente, para entornos donde 006 ya se aplicó con su versión original.
+-- Se replica lo que 008 hace (DROP del older >= 0 + ADD del > 0) de forma
+-- idempotente, para entornos donde 008 ya se aplicó con su versión original.
 DO $$
 BEGIN
   IF EXISTS (
