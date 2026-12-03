@@ -1,15 +1,42 @@
 import { useState } from "react";
-import { useNavigate, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { HardHat, ArrowLeft } from "lucide-react";
-import { motion } from "motion/react";
+import { BrandMark } from "@/components/brand/BrandMark";
+import {
+  ArrowLeft,
+  Loader2,
+  MailCheck,
+  TriangleAlert,
+} from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { FormEvent } from "react";
+import "@/features/auth/auth.css";
+
+const BASE = import.meta.env.BASE_URL;
 
 type FormMode = "login" | "register" | "forgot";
+
+const COPY = {
+  login: {
+    eyebrow: "Acceso",
+    title: "Iniciar sesión",
+    description: "Entra para retomar el control de tus obras.",
+    submit: "Entrar",
+  },
+  register: {
+    eyebrow: "Nueva cuenta",
+    title: "Crear cuenta",
+    description:
+      "Empieza a controlar presupuesto, gastos y equipo desde el primer día.",
+    submit: "Crear cuenta",
+  },
+  forgot: {
+    eyebrow: "Recuperación",
+    title: "Recuperar contraseña",
+    description: "Te enviaremos un enlace para restablecer tu contraseña.",
+    submit: "Enviar enlace",
+  },
+} as const;
 
 export function LoginPage() {
   const { user, signIn, signUp, requestPasswordReset } = useAuth();
@@ -24,6 +51,7 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   if (user) {
     return <Navigate to="/" replace />;
@@ -48,9 +76,10 @@ export function LoginPage() {
       return;
     }
 
-    const result = mode === "register"
-      ? await signUp(email, password, fullName)
-      : await signIn(email, password);
+    const result =
+      mode === "register"
+        ? await signUp(email, password, fullName)
+        : await signIn(email, password);
 
     if (result.error) {
       setError(result.error);
@@ -59,7 +88,11 @@ export function LoginPage() {
     }
     setLoading(false);
 
-    if (mode === "register" && "needsVerification" in result && result.needsVerification) {
+    if (
+      mode === "register" &&
+      "needsVerification" in result &&
+      result.needsVerification
+    ) {
       setNotice(
         `Te enviamos un enlace de confirmación a ${email}. Revisa tu bandeja de entrada (y la carpeta de spam) antes de iniciar sesión.`
       );
@@ -69,135 +102,223 @@ export function LoginPage() {
     navigate("/", { replace: true });
   };
 
+  const switchMode = (next: FormMode) => {
+    setMode(next);
+    setError("");
+    setNotice("");
+  };
+
+  const copy = COPY[mode];
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        <div className="flex flex-col items-center mb-8">
-          <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-purple-500 mb-4 shadow-lg glow-blue">
-            <HardHat className="h-8 w-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Build<span className="text-primary">Control</span>
-          </h1>
-          <p className="text-muted-foreground mt-1 text-center">
-            Control total para tus obras de construcción
-          </p>
+    <div className="bc-auth">
+      <aside className="bc-auth__visual" aria-hidden="true">
+        <img
+          src={`${BASE}landing/structure-sunset.webp`}
+          srcSet={`${BASE}landing/structure-sunset-800.webp 800w, ${BASE}landing/structure-sunset.webp 1600w, ${BASE}landing/structure-sunset-2400.webp 2400w`}
+          sizes="52vw"
+          width={1600}
+          height={1000}
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+        />
+        <div className="bc-auth__visual-shade" />
+
+        <div className="bc-auth__visual-top">
+          <Link
+            to="/landing"
+            className="bc-auth__brand"
+            aria-label="BuildControl, volver al inicio"
+            tabIndex={-1}
+          >
+            <span className="bc-auth__mark">
+              <BrandMark />
+            </span>
+            <span className="bc-auth__wordmark">
+              Build<span>Control</span>
+            </span>
+          </Link>
         </div>
 
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>
-              {mode === "register"
-                ? "Crear cuenta"
-                : mode === "forgot"
-                  ? "Recuperar contraseña"
-                  : "Iniciar sesión"}
-            </CardTitle>
-            <CardDescription>
-              {mode === "register"
-                ? "Regístrate para empezar a controlar tus obras"
-                : mode === "forgot"
-                  ? "Te enviaremos un enlace para restablecer tu contraseña"
-                  : "Ingresa tus credenciales para acceder"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="bc-auth__visual-bottom">
+          <p className="bc-auth__statement">
+            <span className="bc-auth__statement-line">Cada peso.</span>
+            <span className="bc-auth__statement-line">Cada trabajador.</span>
+            <span className="bc-auth__statement-line">Cada día.</span>
+            <span className="bc-auth__statement-line bc-auth__statement-line--accent">
+              Bajo control.
+            </span>
+          </p>
+          <p className="bc-auth__statement-sub">
+            Presupuesto, gastos, equipo y avance de obra en una sola plataforma.
+          </p>
+          <p className="bc-auth__credit">
+            Fotografía:{" "}
+            <a
+              href="https://www.pexels.com/photo/38654069/"
+              target="_blank"
+              rel="noreferrer"
+              tabIndex={-1}
+            >
+              Rodomir Chapygin
+            </a>{" "}
+            / Pexels.
+          </p>
+        </div>
+      </aside>
+
+      <main className="bc-auth__main">
+        <div className="bc-auth__grid" aria-hidden="true" />
+
+        <div className="bc-auth__shell">
+          <Link
+            to="/landing"
+            className="bc-auth__mobile-brand"
+            aria-label="BuildControl, volver al inicio"
+          >
+            <span className="bc-auth__mark">
+              <BrandMark />
+            </span>
+            <span className="bc-auth__wordmark">
+              Build<span>Control</span>
+            </span>
+          </Link>
+
+          <Link to="/landing" className="bc-auth__back">
+            <ArrowLeft aria-hidden="true" />
+            Volver al inicio
+          </Link>
+
+          <motion.div
+            className="bc-auth__panel"
+            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.5, ease: "easeOut" }}
+          >
+            <div className="bc-auth__panel-head">
+              <p className="bc-auth__eyebrow">
+                <span className="bc-auth__dot" />
+                {copy.eyebrow}
+              </p>
+              <h1>{copy.title}</h1>
+              <p className="bc-auth__desc">{copy.description}</p>
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="bc-auth__form"
+              aria-busy={loading}
+            >
               {mode === "register" && (
-                <div className="space-y-2">
-                  <Label htmlFor="fullName">Nombre completo</Label>
-                  <Input
+                <div className="bc-auth__field">
+                  <label htmlFor="fullName" className="bc-auth__label">
+                    Nombre completo
+                  </label>
+                  <input
                     id="fullName"
+                    className="bc-auth__input"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Juan Pérez"
+                    autoComplete="name"
                     required
                   />
                 </div>
               )}
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
+
+              <div className="bc-auth__field">
+                <label htmlFor="email" className="bc-auth__label">
+                  Email
+                </label>
+                <input
                   id="email"
+                  className="bc-auth__input"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="tu@email.com"
+                  autoComplete="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                 />
               </div>
+
               {mode !== "forgot" && (
-                <div className="space-y-2">
-                  <Label htmlFor="password">Contraseña</Label>
-                  <Input
+                <div className="bc-auth__field">
+                  <div className="bc-auth__label-row">
+                    <label htmlFor="password" className="bc-auth__label">
+                      Contraseña
+                    </label>
+                    {mode === "login" && (
+                      <button
+                        type="button"
+                        onClick={() => switchMode("forgot")}
+                        className="bc-auth__forgot"
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </button>
+                    )}
+                  </div>
+                  <input
                     id="password"
+                    className="bc-auth__input"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••"
+                    autoComplete={
+                      mode === "register" ? "new-password" : "current-password"
+                    }
                     required
                   />
                 </div>
               )}
-              {mode === "login" && (
-                <div className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("forgot");
-                      setError("");
-                      setNotice("");
-                    }}
-                    className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                </div>
-              )}
 
               {error && (
-                <p className="text-sm text-destructive">{error}</p>
+                <div className="bc-auth__alert bc-auth__alert--error" role="alert">
+                  <TriangleAlert aria-hidden="true" />
+                  <p>{error}</p>
+                </div>
               )}
 
               {notice && (
-                <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm text-foreground">
-                  {notice}
+                <div className="bc-auth__alert bc-auth__alert--notice" role="status">
+                  <MailCheck aria-hidden="true" />
+                  <p>{notice}</p>
                 </div>
               )}
 
-              <Button type="submit" variant="glow" className="w-full" disabled={loading}>
-                {loading
-                  ? "Cargando..."
-                  : mode === "register"
-                    ? "Crear cuenta"
-                    : mode === "forgot"
-                      ? "Enviar enlace"
-                      : "Entrar"}
-              </Button>
+              <button
+                type="submit"
+                className="bc-auth__submit"
+                disabled={loading}
+              >
+                {loading && (
+                  <Loader2 className="bc-auth__spinner" aria-hidden="true" />
+                )}
+                {loading ? "Cargando..." : copy.submit}
+              </button>
 
               {mode === "forgot" ? (
                 <button
                   type="button"
-                  onClick={() => { setMode("login"); setError(""); setNotice(""); }}
-                  className="flex w-full items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  onClick={() => switchMode("login")}
+                  className="bc-auth__switch"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <ArrowLeft aria-hidden="true" />
                   Volver a iniciar sesión
                 </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode(mode === "register" ? "login" : "register");
-                    setError("");
-                    setNotice("");
-                  }}
-                  className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  onClick={() =>
+                    switchMode(mode === "register" ? "login" : "register")
+                  }
+                  className="bc-auth__switch"
                 >
                   {mode === "register"
                     ? "¿Ya tienes cuenta? Inicia sesión"
@@ -205,9 +326,13 @@ export function LoginPage() {
                 </button>
               )}
             </form>
-          </CardContent>
-        </Card>
-      </motion.div>
+          </motion.div>
+
+          <p className="bc-auth__foot">
+            BuildControl · Control financiero de obras
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

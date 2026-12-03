@@ -21,6 +21,12 @@ test-results/
 playwright-report/
 blob-report/
 
+# Artefactos locales de QA y capturas de prueba
+shots/
+
+# Assets de demo del skill de diseño (33 MB de fotos de muestra)
+.opencode/skills/design-taste-frontend/assets/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
